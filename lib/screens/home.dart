@@ -5,6 +5,7 @@ import '../device.dart';
 import '../theme.dart';
 import 'settings.dart';
 import 'setup.dart';
+import 'showcase.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen(this.device, {super.key});
@@ -21,6 +22,11 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Keyless'),
         actions: [
+          IconButton(
+            tooltip: 'How it works',
+            icon: const Icon(Icons.auto_awesome_outlined),
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ShowcaseScreen())),
+          ),
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.tune_rounded),

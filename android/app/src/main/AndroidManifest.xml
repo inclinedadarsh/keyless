@@ -3,7 +3,6 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- Only to download language packs. Speech never leaves the phone. -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-feature android:name="android.hardware.microphone" android:required="true"/>
 
     <application
@@ -46,11 +45,4 @@
         <!-- This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data android:name="flutterEmbedding" android:value="2"/>
     </application>
-    <queries>
-        <!-- To name the app a dictation went into. -->
-        <intent>
-            <action android:name="android.intent.action.MAIN"/>
-            <category android:name="android.intent.category.LAUNCHER"/>
-        </intent>
-    </queries>
 </manifest>

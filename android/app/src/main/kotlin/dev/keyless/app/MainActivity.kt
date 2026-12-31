@@ -1,9 +1,7 @@
 package dev.keyless.app
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.AlertDialog
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,7 +10,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
-import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+import android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
 import android.provider.Settings.Secure
 import dev.keyless.app.bubble.KeylessService
 import dev.keyless.app.data.Bus
@@ -108,12 +106,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    @SuppressLint("BatteryLife")
     private fun askBattery() {
         try {
-            startActivity(Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me()))
-        } catch (_: ActivityNotFoundException) {
             startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, me()))
+        } catch (_: Exception) {
+            startActivity(Intent(ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
     }
 

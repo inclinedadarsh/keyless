@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../device.dart';
 import '../theme.dart';
+import 'showcase.dart';
 
 /// The permissions, one after the other, each with its reason.
 class SetupScreen extends StatelessWidget {
@@ -30,6 +31,15 @@ class SetupScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 32),
                   SetupSteps(device),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ShowcaseScreen())),
+                      icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                      label: const Text('See what Keyless can do'),
+                    ),
+                  ),
                 ],
               ),
             ),

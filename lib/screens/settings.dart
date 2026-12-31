@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../device.dart';
 import '../theme.dart';
 import 'languages.dart';
+import 'showcase.dart';
 import 'words.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -50,6 +51,11 @@ class SettingsScreen extends StatelessWidget {
             const Heading('About'),
             Panel(
               children: [
+                _Row(
+                  'How Keyless works',
+                  'See what you can do with voice dictation',
+                  onTap: () => open(const ShowcaseScreen()),
+                ),
                 _Row(
                   'Keyless ${p.version}',
                   'Licences, and speech recognition by TinyASR',
