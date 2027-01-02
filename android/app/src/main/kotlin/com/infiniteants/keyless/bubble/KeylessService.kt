@@ -31,6 +31,7 @@ import com.infiniteants.keyless.data.Settings
 import com.infiniteants.keyless.speech.Corrections
 import com.infiniteants.keyless.speech.Recorder
 import com.infiniteants.keyless.speech.Speech
+import java.util.concurrent.Executors
 
 /**
  * Watches for the keyboard, shows the bubble above it, and runs a dictation from tap to text.
@@ -60,10 +61,14 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
     private var startedAt = 0L
     private var startedIn: String? = null
     private var silenced = false
+    private var held = false
+    private val seeing = Executors.newSingleThreadExecutor()
+    private var box: AccessibilityNodeInfo? = null
     private var loudest = 0f
 
     private val look = Runnable { look(ended = false) }
     private val lookAtEnd = Runnable { look(ended = true) }
+    private val lookForBox = Runnable { findBox() }
     private var movingSince = 0L
     private val keyboardHeights = HashMap<Pair<String?, Int>, Int>()
     private val tick = object : Runnable {
@@ -86,7 +91,7 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
 
     override fun onServiceConnected() {
         bubble = Bubble(this, this)
-        handle = Handle(this, ::startAnywhere, ::onDone)
+        handle = Handle(this, { if (state == State.LISTENING) onDone() else startAnywhere(held = false) }, { startAnywhere(held = true) }, { quick -> if (quick) held = false else onDone() })
         inserter = Inserter(this)
         learner = Learner(::hearEdits)
         running = this
@@ -117,6 +122,7 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
         main.removeCallbacksAndMessages(null)
         bubble.close()
         handle.close()
+        seeing.shutdown()
         inserter.close()
         learner.close()
         Bus.remove(changed)
@@ -142,6 +148,7 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
         super.onConfigurationChanged(newConfig)
         if (running === this) {
             bubble.reposition()
+            handle.reposition()
             lookSoon()
         }
     }
@@ -155,6 +162,8 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
         if (!main.hasCallbacks(lookAtEnd)) movingSince = now
         main.removeCallbacks(lookAtEnd)
         main.postAtTime(lookAtEnd, minOf(now + 350, movingSince + 1000))
+        main.removeCallbacks(lookForBox)
+        main.postDelayed(lookForBox, 1500)
     }
 
     private fun look(ended: Boolean) {
@@ -163,7 +172,8 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
         if (learner.watching && (topNow == null || !mayType())) learner.finish()
         val top = topNow?.let { finalTop(it, ended) }
         val seen = unlocked()
-        handle.show(topNow == null && Settings.enabled && seen)
+        if (ended) findBox()
+        showHandle(topNow == null && seen)
         val show = top != null && Settings.enabled && seen && mayType()
         if (state == State.IDLE && !show) {
             if (seen) bubble.hide() else bubble.close()
@@ -172,6 +182,34 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
         if (state != State.IDLE || !show) return
         if (!bubble.showing) Speech.warm()
         bubble.idle()
+    }
+
+    private fun showHandle(free: Boolean = keyboardTop() == null && unlocked()) = handle.show(free && Settings.enabled && box != null)
+
+    private fun findBox() {
+        if (running !== this || busy) return
+        if (!Settings.enabled || !unlocked() || keyboardTop() != null) return
+        val root = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive }?.root
+        seeing.execute {
+            val found = try { root?.let(::textBoxIn) } catch (e: Exception) { null }
+            main.post {
+                if (running !== this || busy) return@post
+                box = found
+                showHandle()
+            }
+        }
+    }
+
+    private fun textBoxIn(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val left = ArrayDeque(listOf(root))
+        var seen = 0
+        while (left.isNotEmpty() && seen++ < MAX_NODES) {
+            val n = left.removeFirst()
+            if (!n.isVisibleToUser) continue
+            if (n.isEditable && !n.isPassword && Fields.takesProse(n.inputType)) return n
+            for (i in 0 until n.childCount) n.getChild(i)?.let(left::add)
+        }
+        return null
     }
 
     private fun unlocked() =
@@ -244,13 +282,14 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
             notice("Keyless needs the microphone", "Allow") { openApp() }
             return false
         }
+        this.held = held
         learner.finish()
         val fixes = Settings.fixes
         val active = Corrections.active(fixes)
         val t = Speech.Take(
             (Settings.words + fixes.filter { it.isLikely }.map { it.meant }).distinct(),
             onPreview = { if (state == State.LISTENING) bubble.setPreview(Corrections.apply(it, active)) },
-            onPause = { if (!held) onDone() },
+            onPause = { if (!this.held) onDone() },
         )
         val r = Recorder(
             this,
@@ -322,22 +361,35 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
             if (Settings.keepHistory) History.add(text, nameOf(startedIn ?: now), r.lang, r.seconds)
             val moved = startedIn != null && now != null && now != startedIn
             bubble.setPreview("")
-            if (moved || !mayType() || !inTextBox()) {
-                inserter.copy(text)
-                return@end notice("Copied, paste it where you like")
+            if (!moved && !inTextBox() && enterBox()) {
+                main.postDelayed({ if (running === this) write(text, r, moved = false) }, FOCUS_MS)
+            } else {
+                write(text, r, moved)
             }
-            learner.expect(r.heard(Settings.removeFillers))
-            inserter.insert(text, r.lang, editor) { typed ->
-                if (running !== this) return@insert
-                if (typed != null) {
-                    learner.typed(typed)
-                    bubble.typed()
-                    settle()
-                } else {
-                    learner.finish()
-                    inserter.copy(text)
-                    notice("Copied, long-press to paste")
-                }
+        }
+    }
+
+    private fun enterBox(): Boolean {
+        val b = box?.takeIf { it.refresh() && it.isVisibleToUser } ?: return false
+        return b.performAction(AccessibilityNodeInfo.ACTION_FOCUS) || b.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    private fun write(text: String, r: Speech.Result, moved: Boolean) {
+        if (moved || !mayType() || !inTextBox()) {
+            inserter.copy(text)
+            return notice("Copied, paste it where you like")
+        }
+        learner.expect(r.heard(Settings.removeFillers))
+        inserter.insert(text, r.lang, editor) { typed ->
+            if (running !== this) return@insert
+            if (typed != null) {
+                learner.typed(typed)
+                bubble.typed()
+                settle()
+            } else {
+                learner.finish()
+                inserter.copy(text)
+                notice("Copied, long-press to paste")
             }
         }
     }
@@ -372,6 +424,8 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
     companion object {
         private const val MAX_SECONDS = 10 * 60L
         private const val MIN_KEYBOARD_DP = 100
+        private const val MAX_NODES = 1500
+        private const val FOCUS_MS = 300L
 
         var running: KeylessService? = null
             private set

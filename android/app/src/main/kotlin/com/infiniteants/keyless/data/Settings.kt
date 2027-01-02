@@ -45,6 +45,12 @@ object Settings {
     var bubbleLift
         get() = p.getFloat("bubbleLift", 76f)
         set(v) = p.edit().putFloat("bubbleLift", v).apply()
+    var handleOnRight
+        get() = p.getBoolean("handleOnRight", true)
+        set(v) = p.edit().putBoolean("handleOnRight", v).apply()
+    var handleLift
+        get() = p.getFloat("handleLift", 120f)
+        set(v) = p.edit().putFloat("handleLift", v).apply()
 
     fun set(key: String, value: Any?) {
         val e = p.edit()
