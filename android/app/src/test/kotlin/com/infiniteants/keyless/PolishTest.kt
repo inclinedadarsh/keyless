@@ -3,6 +3,8 @@ package com.infiniteants.keyless
 import com.infiniteants.keyless.bubble.Fields
 import com.infiniteants.keyless.speech.Polish.clean
 import com.infiniteants.keyless.speech.Polish.fit
+import com.infiniteants.keyless.speech.Polish.join
+import com.infiniteants.keyless.speech.Speech
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,6 +29,18 @@ class PolishTest {
             assertEquals(s, c(s))
         assertEquals("Um dia bonito.", c("Um dia bonito.", "pt"))
         assertEquals("Um, no.", clean("Um, no.", "en", false))
+    }
+
+    @Test fun fillersGoOnlyFromTheEnglishPart() {
+        val r = Speech.Result(listOf(Speech.Part("Um, hello.", "en"), Speech.Part("Wir gehen um acht.", "de")), 1f)
+        assertEquals("Hello. Wir gehen um acht.", r.clean(true))
+    }
+
+    @Test fun textsInTwoLanguages() {
+        assertEquals("Hello. Привет.", join(listOf("Hello." to "en", "Привет." to "ru")))
+        assertEquals("早上好。你好", join(listOf("早上好。" to "zh-Hans", "你好" to "zh-Hans")))
+        assertEquals("早上好。 Hello.", join(listOf("早上好。" to "zh-Hans", "Hello." to "en")))
+        assertEquals("Hello.", join(listOf("" to "ru", "Hello." to "en")))
     }
 
     @Test fun marks() {

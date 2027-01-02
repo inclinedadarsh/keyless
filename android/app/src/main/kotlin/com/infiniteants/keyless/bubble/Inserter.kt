@@ -22,42 +22,42 @@ class Inserter(private val s: KeylessService) {
 
     fun close() = io.shutdown()
 
-    /** `done(false)`: the text is not in the field. */
-    fun insert(text: String, lang: String, editor: EditorInfo?, done: (Boolean) -> Unit) {
+    /** `done(null)`: the text is not in the field. Otherwise it is what was typed there. */
+    fun insert(text: String, lang: String, editor: EditorInfo?, done: (String?) -> Unit) {
         io.execute {
-            val ok = try {
-                (if (Build.VERSION.SDK_INT >= 33) type(text, lang, editor) else null) ?: paste(text, lang)
+            val typed = try {
+                if (Build.VERSION.SDK_INT >= 33 && s.inputMethod?.currentInputConnection != null) type(text, lang, editor) else paste(text, lang)
             } catch (e: Exception) {
                 Log.w("Keyless", "could not type", e)
-                false
+                null
             }
-            main.post { done(ok) }
+            main.post { done(typed) }
         }
     }
 
-    /** The way a keyboard does it (Android 13+). Null: no field is connected. */
+    /** The way a keyboard does it (Android 13+). */
     @RequiresApi(33)
-    private fun type(text: String, lang: String, editor: EditorInfo?): Boolean? {
+    private fun type(text: String, lang: String, editor: EditorInfo?): String? {
         val c = s.inputMethod?.currentInputConnection ?: return null
         val around = c.getSurroundingText(NEAR, 1, 0)
         val before = around?.run { this.text.subSequence(0, minOf(selectionStart, selectionEnd).coerceIn(0, this.text.length)) }
         val after = around?.run { this.text.subSequence(maxOf(selectionStart, selectionEnd).coerceIn(0, this.text.length), this.text.length) }
         val fitted = Polish.fit(text, lang, before, after, editor == null || editor.inputType == 0 || Fields.multiline(editor.inputType))
         c.commitText(fitted, 1, null)
-        if (around == null) return true // the app doesn't say what is in its field; typing itself reports nothing
+        if (around == null) return fitted // the app doesn't say what is in its field; typing itself reports nothing
         val end = fitted.trimEnd().takeLast(12)
         repeat(8) {
             Thread.sleep(80)
-            val now = c.getSurroundingText(NEAR, 0, 0)?.text ?: return true
-            if (now.contains(end) || now.toString() != before.toString()) return true
+            val now = c.getSurroundingText(NEAR, 0, 0)?.text ?: return fitted
+            if (now.contains(end) || now.toString() != before.toString()) return fitted
         }
-        return false
+        return null
     }
 
     /** Android 11 and 12, or a field no keyboard is connected to. */
-    private fun paste(text: String, lang: String): Boolean {
-        val n = s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-        if (!n.isEditable || n.isPassword) return false
+    private fun paste(text: String, lang: String): String? {
+        val n = s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return null
+        if (!n.isEditable || n.isPassword) return null
         val old = if (n.isShowingHintText) "" else n.text?.toString().orEmpty()
         val a = n.textSelectionStart.let { if (it in 0..old.length) it else old.length }
         val b = n.textSelectionEnd.let { if (it in 0..old.length) it else old.length }
@@ -70,11 +70,11 @@ class Inserter(private val s: KeylessService) {
                     putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, from + fitted.length)
                     putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, from + fitted.length)
                 })
-                return true
+                return fitted
             }
         }
         copy(fitted)
-        return n.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        return if (n.performAction(AccessibilityNodeInfo.ACTION_PASTE)) fitted else null
     }
 
     fun copy(text: String) {

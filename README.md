@@ -10,8 +10,12 @@ talk, tap done, and the text is typed where the cursor is. Everything runs on th
 
 - **Private.** Your voice never leaves the phone. The internet is used only to download languages.
 - **Works in the keyboard you already have.** Tap the button, or hold it while you talk. Drag it wherever you like.
+- **Fixes small grammar mistakes** in English, on the phone, with [Harper](https://github.com/Automattic/harper).
+- **Works with the keyboard closed too.** When there is a text box on screen, a slim bar sits at the edge. Pull it inward
+  and talk, then let go. Slide it up or down to move it.
 - **75 languages.** English is built in; others are about 30 MB each. Choose several and Keyless tells them apart.
-- **Knows your words.** Add names and terms it should recognise.
+- **Knows your words.** Correct a word twice and Keyless spells it your way from then on. You can also add names
+  and terms yourself.
 - **Stays away** from passwords and number fields.
 
 ## Install
@@ -74,7 +78,7 @@ With only Docker installed, put `tool/dev` in front of a command to run it in a 
 
 ```bash
 flutter test                                                # screens
-cd android && ./gradlew :app:testDebugUnitTest              # text clean-up
+cd android && ./gradlew :app:testDebugUnitTest              # dictation, text clean-up
 cd native && cargo test --release                           # engine
 ```
 
@@ -113,11 +117,12 @@ The repository secrets are `KEYLESS_KEYSTORE_BASE64`, `KEYLESS_KEYSTORE_PASSWORD
   text. When neither works, the text goes to the clipboard and the button says so. It is in the app's history too.
 - **Hidden** for passwords, numbers, phone numbers and dates, and on the lock screen.
 - **Transcription** runs sentence by sentence while you talk, so little is left to do at the end. The words shown while
-  you speak come from a second, rougher pass and are never what gets typed.
+  you speak come from a second, rougher pass. They are typed only when the first one misses a short sentence.
 - **Languages:** the English pack is in the app; the rest are downloaded from a pinned Hugging Face revision and checked
-  against `packs.json`. With several languages chosen, the first four seconds or so decide which one is spoken.
+  against `packs.json`. With several languages chosen, the language is picked in the first seconds of each
+  sentence, so you can change language after a short pause.
 
 ## Licence
 
-Keyless is under the [MIT licence](LICENSE). It includes TinyASR and its models (Apache-2.0), Silero VAD (MIT) and
+Keyless is under the [MIT licence](LICENSE). It includes TinyASR and its models (Apache-2.0), Harper (Apache-2.0), Silero VAD (MIT) and
 Instrument Sans (SIL OFL 1.1).

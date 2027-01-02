@@ -5,10 +5,10 @@ usage: make_catalog.py langs.tsv        (from: cargo run --release --example lan
 Sizes and checksums come from the pinned Hugging Face revision, so a download is always the file checked here."""
 import json, os, sys, urllib.request
 
-REPO, REV = "TelegramMessenger/TinyASR", "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239"
-BUNDLED = "en-ru-uk"
+REPO, REV = "TelegramMessenger/TinyASR", "92e3cd22052e233b2eec70f91f5fafb6ceda338b"
+BUNDLED = {"en", "en-ru-uk"}
 # A code several packs have is taken from the pack that is not listed here.
-SKIP = {("en-es-it-pt", "en"), ("en-fa", "en"), ("en-km", "en"), ("uz", "en"), ("en-fa", "fa"), ("gu-bn-pa-si-or-as", "bn")}
+SKIP = {("en-ru-uk", "en"), ("en-es-it-pt", "en"), ("en-fa", "en"), ("en-km", "en"), ("uz", "en"), ("en-fa", "fa"), ("gu-bn-pa-si-or-as", "bn")}
 NAMES = {
  "am": ("Amharic", "አማርኛ"), "ar": ("Arabic", "العربية"), "ar-EG": ("Arabic (Egypt)", "العربية"), "ar-Levantine": ("Arabic (Levant)", "العربية"),
  "ar-Gulf": ("Arabic (Gulf)", "العربية"), "ar-IQ": ("Arabic (Iraq)", "العربية"), "ar-MA": ("Arabic (Morocco)", "العربية"), "ar-DZ": ("Arabic (Algeria)", "العربية"),
@@ -43,7 +43,7 @@ for line in open(sys.argv[1], encoding="utf-8"):
         seen.add(c)
         langs.append({"code": c, "name": NAMES[c][0], "native": NAMES[c][1]})
     if langs:
-        packs.append({"id": pack, "bytes": f["size"], "sha256": f["lfs"]["oid"], "bundled": pack == BUNDLED, "languages": langs})
+        packs.append({"id": pack, "bytes": f["size"], "sha256": f["lfs"]["oid"], "bundled": pack in BUNDLED, "languages": langs})
 assert seen == set(NAMES), seen ^ set(NAMES)
 out = os.path.join(os.path.dirname(__file__), "../android/app/src/main/assets/packs.json")
 os.makedirs(os.path.dirname(out), exist_ok=True)

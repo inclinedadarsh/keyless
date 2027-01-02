@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.Process
 import android.util.Log
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.sqrt
 
@@ -64,14 +65,18 @@ class Recorder(
             val buf = ShortArray(PIECE)
             clip = TestMic.clip(context)
             var failed = false
+            var peak = 0
             while (on) {
                 val n = r.read(buf, 0, PIECE)
                 if (n < 0) {
                     failed = on
                     break
                 }
+                for (i in 0 until n) peak = maxOf(peak, abs(buf[i].toInt()))
                 piece(buf, n)
             }
+            val audio = context.getSystemService(AudioManager::class.java)
+            Log.i("Keyless", "microphone: peak $peak, mode ${audio.mode}, muted ${audio.isMicrophoneMute}, silenced ${r.activeRecordingConfiguration?.isClientSilenced}")
             r.unregisterAudioRecordingCallback(watch)
             try { r.stop() } catch (_: IllegalStateException) {}
             // What was already recorded when the person tapped done: usually the end of the last word.

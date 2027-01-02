@@ -26,7 +26,7 @@ ENV HOME=/home/dev
 RUN mkdir -p /home/dev && chmod 777 /home/dev
 WORKDIR /app
 # Rust, for the TinyASR speech engine.
-ARG RUST_VERSION=1.92.0
+ARG RUST_VERSION=1.101.0
 ENV RUSTUP_HOME=/opt/rustup CARGO_INSTALL_ROOT=/opt/cargo
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev && rm -rf /var/lib/apt/lists/* \
     && curl -fsSL https://sh.rustup.rs | CARGO_HOME=/opt/cargo sh -s -- -y --no-modify-path --profile minimal \

@@ -68,7 +68,7 @@ class SetupSteps extends StatelessWidget {
           _Step(
             icon: Icons.mic_none_rounded,
             title: 'Microphone',
-            body: 'Used only between your tap on the button and your tap on done.',
+            body: 'Used only while you dictate.',
             done: s.microphone,
             action: 'Allow',
             onTap: device.askMicrophone,
@@ -79,7 +79,7 @@ class SetupSteps extends StatelessWidget {
             title: 'Accessibility',
             body: stuck
                 ? 'It is switched on, but Android has stopped it. Switch Keyless off and on again.'
-                : 'Lets Keyless notice your keyboard opening, show its button, and type for you. It stays away from passwords.',
+                : 'Lets Keyless notice your keyboard opening, show its button, and type for you. It reads the text in the field you type into, and looks at it again after typing to learn the words you correct. With the keyboard closed and a text box on screen, pull the small bar at the edge inward to dictate. It stays away from passwords.',
             done: s.accessibility && !stuck,
             action: 'Open settings',
             // Switched on but stopped: they have agreed already.

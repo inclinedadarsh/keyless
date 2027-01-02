@@ -117,13 +117,23 @@ pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_start(
 
 /// Hears `n` samples; returns the preview text.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_push(mut env: JNIEnv, _: JClass, dictation: jlong, pcm: JFloatArray, n: jint) -> jstring {
+pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_push(mut env: JNIEnv, _: JClass, dictation: jlong, pcm: JFloatArray, n: jint, behind: jboolean) -> jstring {
     guard(&mut env, std::ptr::null_mut(), |env| {
         let pcm = floats(env, &pcm, n)?;
         let d = unsafe { at::<Dictation>(dictation) }?;
-        d.push(&pcm);
+        if behind != 0 { d.push_behind(&pcm) } else { d.push(&pcm) }
         out(env, &d.preview())
     })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_quiet(mut env: JNIEnv, _: JClass, dictation: jlong) -> jfloat {
+    guard(&mut env, 0.0, |_| Ok(unsafe { at::<Dictation>(dictation) }?.quiet()))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_spoken(mut env: JNIEnv, _: JClass, dictation: jlong) -> jfloat {
+    guard(&mut env, 0.0, |_| Ok(unsafe { at::<Dictation>(dictation) }?.spoken()))
 }
 
 /// Ends and frees the dictation; returns its text.
@@ -132,6 +142,14 @@ pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_finish(mut en
     guard(&mut env, std::ptr::null_mut(), |env| {
         let d = unsafe { take::<Dictation>(dictation) }.ok_or("used after it was freed")?;
         out(env, &d.finish())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_finishAt(mut env: JNIEnv, _: JClass, dictation: jlong, seconds: jfloat) -> jstring {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let d = unsafe { take::<Dictation>(dictation) }.ok_or("used after it was freed")?;
+        out(env, &d.finish_at(seconds))
     })
 }
 
@@ -153,20 +171,30 @@ pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_freeDetector(
     drop(unsafe { take::<Detector>(detector) })
 }
 
-/// The spoken one of `candidates`, or null when nothing was said. Its probability goes to `p[0]`.
+/// The spoken one of `candidates`, or null when nothing was said. Its probability goes to `p[0]`, how it stands
+/// against `current` alone to `p[1]`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_detect(
-    mut env: JNIEnv, _: JClass, detector: jlong, pcm: JFloatArray, n: jint, candidates: JObjectArray, p: JFloatArray,
+    mut env: JNIEnv, _: JClass, detector: jlong, pcm: JFloatArray, n: jint, candidates: JObjectArray, current: JString, p: JFloatArray,
 ) -> jobject {
     guard(&mut env, std::ptr::null_mut(), |env| {
         let (pcm, c) = (floats(env, &pcm, n)?, strings(env, &candidates)?);
+        let current = string(env, &current)?;
         let c: Vec<&str> = c.iter().map(String::as_str).collect();
-        match unsafe { at::<Detector>(detector) }?.detect(&pcm, &c) {
-            Some((lang, prob)) => {
-                env.set_float_array_region(&p, 0, &[prob as jfloat]).map_err(|e| e.to_string())?;
+        match unsafe { at::<Detector>(detector) }?.detect(&pcm, &c, &current) {
+            Some((lang, prob, share)) => {
+                env.set_float_array_region(&p, 0, &[prob, share]).map_err(|e| e.to_string())?;
                 out(env, &lang)
             }
             None => Ok(std::ptr::null_mut()),
         }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_grammar(mut env: JNIEnv, _: JClass, text: JString) -> jstring {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let text = string(env, &text)?;
+        out(env, &crate::grammar::fix(&text))
     })
 }

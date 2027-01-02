@@ -8,10 +8,14 @@ internal object Native {
     @JvmStatic external fun load(asr: String, vad: String, para: String?, threads: Int): Long
     @JvmStatic external fun free(engine: Long)
     @JvmStatic external fun start(engine: Long, lang: String, words: Array<String>, beam: Int, live: Boolean): Long
-    @JvmStatic external fun push(dictation: Long, pcm: FloatArray, n: Int): String
+    @JvmStatic external fun push(dictation: Long, pcm: FloatArray, n: Int, behind: Boolean): String
+    @JvmStatic external fun quiet(dictation: Long): Float
+    @JvmStatic external fun spoken(dictation: Long): Float
     @JvmStatic external fun finish(dictation: Long): String
+    @JvmStatic external fun finishAt(dictation: Long, seconds: Float): String
     @JvmStatic external fun cancel(dictation: Long)
+    @JvmStatic external fun grammar(text: String): String
     @JvmStatic external fun loadDetector(model: String, vad: String, threads: Int): Long
     @JvmStatic external fun freeDetector(detector: Long)
-    @JvmStatic external fun detect(detector: Long, pcm: FloatArray, n: Int, candidates: Array<String>, p: FloatArray): String?
+    @JvmStatic external fun detect(detector: Long, pcm: FloatArray, n: Int, candidates: Array<String>, current: String, p: FloatArray): String?
 }

@@ -15,6 +15,20 @@ object Polish {
         "there", "here", "about", "please", "can", "could", "will", "would", "should", "do", "does", "did", "have", "has", "let's", "let",
     )
 
+    fun join(textsWithLanguages: List<Pair<String, String>>): String {
+        val out = StringBuilder()
+        var last = ""
+        for ((text, lang) in textsWithLanguages) {
+            if (text.isEmpty()) continue
+            if (out.isNotEmpty() && !(unspaced(last) && unspaced(lang))) out.append(' ')
+            out.append(text)
+            last = lang
+        }
+        return out.toString()
+    }
+
+    private fun unspaced(lang: String) = lang.substringBefore('-') in UNSPACED
+
     /** Fixes that don't depend on where the text goes. */
     fun clean(raw: String, lang: String, removeFillers: Boolean): String {
         var s = raw.trim()
@@ -67,7 +81,7 @@ object Polish {
     fun fit(text: String, lang: String, before: CharSequence?, after: CharSequence?, multiline: Boolean): String {
         var s = if (multiline) text else text.replace(Regex("""\s*\n+\s*"""), " ")
         if (s.isEmpty()) return s
-        val spaced = lang.substringBefore('-') !in UNSPACED
+        val spaced = !unspaced(lang)
         if (!before.isNullOrEmpty()) {
             val last = before.last()
             if (lang == "en" && midSentence(before)) s = lowerFirst(s)

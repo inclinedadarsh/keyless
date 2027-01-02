@@ -10,6 +10,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 tinyasr = { path = "../vendor/tinyasr" }
+harper-core = { version = "3.2.0", default-features = false }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"

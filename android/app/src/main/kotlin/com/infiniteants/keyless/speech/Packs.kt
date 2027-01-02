@@ -7,6 +7,7 @@ import com.infiniteants.keyless.data.Settings
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
+import java.lang.Character.UnicodeScript
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.DigestInputStream
@@ -17,7 +18,10 @@ import java.util.zip.GZIPInputStream
 
 /** The language packs: which exist, which are on the phone, and getting more. */
 object Packs {
-    class Language(val code: String, val name: String, val native: String)
+    class Language(val code: String, val name: String, val native: String) {
+        val isInLatinLetters get() = UnicodeScript.of(native[0].code) == UnicodeScript.LATIN
+    }
+
     class Pack(val id: String, val bytes: Long, val sha256: String, val bundled: Boolean, val languages: List<Language>)
 
     private lateinit var app: Context
@@ -47,6 +51,7 @@ object Packs {
     }
 
     fun of(lang: String) = all.first { p -> p.languages.any { it.code == lang } }
+    fun isInLatinLetters(lang: String) = of(lang).languages.first { it.code == lang }.isInLatinLetters
     fun installed(p: Pack) = p.bundled || File(dir, "${p.id}.tzf").exists()
 
     /** The chosen languages whose pack is here, or English, which always is. */

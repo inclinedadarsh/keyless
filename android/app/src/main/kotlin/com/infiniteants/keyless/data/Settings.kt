@@ -2,7 +2,9 @@ package com.infiniteants.keyless.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.infiniteants.keyless.speech.Fix
 import org.json.JSONArray
+import org.json.JSONObject
 
 /** Everything the person can choose, kept on the phone. */
 object Settings {
@@ -20,6 +22,14 @@ object Settings {
     /** Languages to listen for; with several, the spoken one is detected. Never empty. */
     val languages get() = list("languages", listOf("en")).ifEmpty { listOf("en") }
     val words get() = list("words", emptyList())
+    var fixes: List<Fix>
+        get() = JSONArray(p.getString("fixes", "[]")).let { a ->
+            List(a.length()) { i -> a.getJSONObject(i).run { Fix(getString("heard"), getString("meant"), getInt("times"), optInt("seen")) } }
+        }
+        set(v) {
+            val a = JSONArray(v.map { JSONObject(mapOf("heard" to it.heard, "meant" to it.meant, "times" to it.times, "seen" to it.seen)) })
+            p.edit().putString("fixes", a.toString()).apply()
+        }
     val enabled get() = p.getBoolean("enabled", true)
     val removeFillers get() = p.getBoolean("removeFillers", true)
     val livePreview get() = p.getBoolean("livePreview", true)
@@ -35,6 +45,12 @@ object Settings {
     var bubbleLift
         get() = p.getFloat("bubbleLift", 76f)
         set(v) = p.edit().putFloat("bubbleLift", v).apply()
+    var handleOnRight
+        get() = p.getBoolean("handleOnRight", true)
+        set(v) = p.edit().putBoolean("handleOnRight", v).apply()
+    var handleLift
+        get() = p.getFloat("handleLift", 120f)
+        set(v) = p.edit().putFloat("handleLift", v).apply()
 
     fun set(key: String, value: Any?) {
         val e = p.edit()

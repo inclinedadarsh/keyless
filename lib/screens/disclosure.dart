@@ -39,8 +39,8 @@ class DisclosureScreen extends StatelessWidget {
                     children: [
                       _Use(
                         Icons.keyboard_alt_outlined,
-                        'Sees when your keyboard is open',
-                        'To show the mic button above it. It also checks what kind of field you are in, to stay away from passwords and numbers.',
+                        'Sees when your keyboard is open, or a text box is on screen',
+                        'To show the mic button, or the bar at the edge. It also checks what kind of field you are in, to stay away from passwords and numbers.',
                       ),
                       _Use(
                         Icons.text_fields_rounded,
@@ -50,7 +50,12 @@ class DisclosureScreen extends StatelessWidget {
                       _Use(
                         Icons.edit_outlined,
                         'Types for you',
-                        'Only what you dictated, after you tap the mic button and talk.',
+                        'Only what you dictated, after you tap the mic button or use the bar at the edge of the screen, and talk.',
+                      ),
+                      _Use(
+                        Icons.spellcheck_rounded,
+                        'Looks again at what it typed',
+                        'To learn the words you correct, until you send the text or close the keyboard.',
                       ),
                       _Use(
                         Icons.apps_rounded,

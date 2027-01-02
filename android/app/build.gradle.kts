@@ -58,6 +58,8 @@ android {
     // Already compressed; storing them as they are lets the app stream them out.
     androidResources { noCompress += "packed" }
 
+    testOptions { unitTests.isIncludeAndroidResources = true }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (keys.isEmpty) "debug" else "release")
@@ -100,4 +102,5 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders"
 dependencies {
     implementation("com.google.android.play:app-update:2.1.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
 }

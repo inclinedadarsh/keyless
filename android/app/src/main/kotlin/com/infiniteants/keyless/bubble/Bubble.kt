@@ -35,7 +35,7 @@ import kotlin.math.roundToInt
 class Bubble(private val service: AccessibilityService, private val listener: Listener) {
     interface Listener {
         /** Returns whether it is listening now. */
-        fun onStart(): Boolean
+        fun onStart(held: Boolean): Boolean
         fun onDone()
         fun onCancel()
     }
@@ -67,6 +67,12 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
     private var resting = true
     private var scale = 1f
     private var slide: ValueAnimator? = null
+    private var leaving = false
+    private val presence = Spring(.01f, ::appear)
+    private val rise = Spring(1f) {
+        params.y = it.roundToInt()
+        if (attached) wm.updateViewLayout(root, params)
+    }
 
     /** The bubble floats above this; the last known one stays while the keyboard is away. */
     var keyboardTop: Int? = null
@@ -77,7 +83,7 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
             }
         }
 
-    val showing get() = attached
+    val showing get() = attached && !leaving
 
     private fun dp(v: Float) = (v * service.resources.displayMetrics.density).roundToInt()
     private fun dp(v: Int) = dp(v.toFloat())
@@ -118,7 +124,8 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
             addView(time)
             addView(done)
         }
-        card = LastLines(c).apply {
+        card = TextView(c).apply {
+            gravity = Gravity.BOTTOM
             setTextColor(Color.WHITE)
             background = fill(INK, 18f)
             maxLines = 4
@@ -147,7 +154,7 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
         // As wide as what is in it, so the preview card growing does not move the buttons.
         root.addView(stage, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
 
-        mic.setOnClickListener { listener.onStart() } // for screen readers; fingers go through Root
+        mic.setOnClickListener { listener.onStart(held = false) } // for screen readers; fingers go through Root
         cancel.setOnClickListener { tick(); listener.onCancel() }
         done.setOnClickListener { tick(); listener.onDone() }
         noticeRow.setOnClickListener { onNoticeTap() }
@@ -191,23 +198,45 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
     // ---- States ----
 
     fun idle() {
-        if (attached && resting && scale == Settings.bubbleScale) return
+        if (showing && resting && scale == Settings.bubbleScale) return
         measure()
         only(mic)
         attach()
     }
 
     fun hide() {
-        if (!attached || root.touching) return
+        if (!showing || root.touching) return
         slide?.cancel()
         wave.mode = WaveView.Mode.OFF
+        leaving = true
+        rise.stop()
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        wm.updateViewLayout(root, params)
+        presence.to(0f)
+    }
+
+    private fun appear(shown: Float) {
+        val size = if (ValueAnimator.areAnimatorsEnabled()) HIDDEN_SIZE + (1 - HIDDEN_SIZE) * shown else 1f
+        root.alpha = shown
+        root.scaleX = size
+        root.scaleY = size
+        if (leaving && shown == 0f) detach()
+    }
+
+    private fun detach() {
+        slide?.cancel()
+        presence.stop()
+        rise.stop()
+        wave.mode = WaveView.Mode.OFF
+        leaving = false
+        root.release()
+        if (!attached) return
         attached = false
         try { wm.removeViewImmediate(root) } catch (e: IllegalArgumentException) { Log.w("Keyless", "bubble was gone", e) }
     }
 
     fun close() {
-        root.touching = false
-        hide()
+        detach()
     }
 
     fun listening() {
@@ -275,11 +304,15 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
     private fun screen(): Pair<Int, Int> = wm.currentWindowMetrics.bounds.let { it.width() to it.height() }
 
     private fun attach() {
-        place()
+        leaving = false
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
         if (attached) {
-            wm.updateViewLayout(root, params)
+            move()
+            presence.to(1f)
             return
         }
+        place()
+        presence.jump(0f)
         try {
             wm.addView(root, params)
             attached = true
@@ -287,10 +320,18 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
             Log.e("Keyless", "cannot show the bubble", e)
             return
         }
-        root.scaleX = .6f
-        root.scaleY = .6f
-        root.alpha = 0f
-        root.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(160).setInterpolator(DecelerateInterpolator()).start()
+        presence.to(1f)
+    }
+
+    private fun move() {
+        val from = params.y
+        place()
+        val to = params.y
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            params.y = from
+            rise.to(to.toFloat(), from.toFloat())
+        }
+        wm.updateViewLayout(root, params)
     }
 
     private fun place() {
@@ -303,10 +344,9 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
     }
 
     fun reposition() {
-        if (!attached || root.touching) return
+        if (!showing || root.touching) return
         slide?.cancel()
-        place()
-        wm.updateViewLayout(root, params)
+        move()
     }
 
     /** Keeps where it was let go: the nearer side, and the height above the keyboard. */
@@ -349,8 +389,16 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
         private val hold = Runnable {
             if (touching && !dragging) {
                 mic.animate().scaleX(1f).scaleY(1f).setDuration(80).start()
-                holding = listener.onStart()
+                holding = listener.onStart(held = true)
             }
+        }
+
+        fun release() {
+            touching = false
+            removeCallbacks(hold)
+            mic.animate().cancel()
+            mic.scaleX = 1f
+            mic.scaleY = 1f
         }
 
         override fun onInterceptTouchEvent(e: MotionEvent) = resting || touching
@@ -358,8 +406,9 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
         override fun onTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (!resting) return false
+                    if (!resting || leaving) return false
                     slide?.cancel()
+                    rise.stop()
                     touching = true
                     dragging = false
                     holding = false
@@ -395,7 +444,8 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
                     when {
                         dragging -> drop()
                         holding -> listener.onDone()
-                        e.actionMasked == MotionEvent.ACTION_UP && quick && resting -> listener.onStart()
+                        e.actionMasked == MotionEvent.ACTION_UP && quick && resting -> listener.onStart(held = false)
+                        else -> reposition()
                     }
                     dragging = false
                     holding = false
@@ -405,18 +455,11 @@ class Bubble(private val service: AccessibilityService, private val listener: Li
         }
     }
 
-    /** Shows the end of a text that is too long. */
-    private class LastLines(c: Context) : TextView(c) {
-        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-            super.onLayout(changed, l, t, r, b)
-            layout?.let { scrollTo(0, maxOf(0, it.height - (b - t - paddingTop - paddingBottom))) }
-        }
-    }
-
     companion object {
         const val INK = 0xFF17181C.toInt()
         const val ACCENT = 0xFFFF6B4A.toInt()
         private const val HOLD_MS = 350L
+        private const val HIDDEN_SIZE = .6f
         private const val FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
     }
