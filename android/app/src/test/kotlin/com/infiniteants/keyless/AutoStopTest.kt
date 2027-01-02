@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Application
 import android.app.KeyguardManager
 import android.content.ClipboardManager
+import android.media.AudioManager
+import android.media.MediaRecorder.AudioSource
 import android.os.Looper
 import com.infiniteants.keyless.bubble.KeylessService
 import com.infiniteants.keyless.data.History
@@ -65,6 +67,20 @@ class AutoStopTest {
 
     @After fun stop() = service.onDestroy()
 
+    private object Silence : ShadowAudioRecord.AudioRecordSource {
+        override fun readInShortArray(audioData: ShortArray, offsetInShorts: Int, sizeInShorts: Int, isBlocking: Boolean): Int {
+            if (!isBlocking) return 0
+            Thread.sleep(10)
+            audioData.fill(0, offsetInShorts, offsetInShorts + sizeInShorts)
+            return sizeInShorts
+        }
+    }
+
+    private fun onACallOnly(vararg heard: Int) {
+        service.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_IN_COMMUNICATION
+        ShadowAudioRecord.setSourceProvider { if (it.audioSource in heard) Microphone else Silence }
+    }
+
     private fun written() = service.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
 
     private fun liveWords() = overlays(service).flatMap { texts(it) }.map { it.text.toString() }.filter { it.startsWith("en") }
@@ -96,6 +112,22 @@ class AutoStopTest {
         sayAWordAndGoQuiet()
         waitUntil("the text") { written() != null }
         assertTrue(overlays(service).flatMap { texts(it) }.any { it.text.toString() == "Copied, paste it where you like" })
+    }
+
+    @Test fun aCallThatSilencesTheUsualMicrophoneIsHeardThroughAnother() {
+        for (source in listOf(AudioSource.MIC, AudioSource.VOICE_COMMUNICATION)) {
+            onACallOnly(source)
+            Microphone.speaking = true
+            service.onStart(held = true)
+            waitUntil("live words from source $source") { liveWords().isNotEmpty() }
+            service.onCancel()
+        }
+    }
+
+    @Test fun aCallWithNoSoundAnywhereStillEnds() {
+        onACallOnly()
+        service.onStart(held = false)
+        waitUntil("the notice") { overlays(service).flatMap { texts(it) }.any { it.text.toString() == "The microphone was silent" } }
     }
 
     @Test fun switchingKeylessOnBringsTheShortcut() {
