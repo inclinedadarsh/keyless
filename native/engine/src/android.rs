@@ -117,11 +117,11 @@ pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_start(
 
 /// Hears `n` samples; returns the preview text.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_push(mut env: JNIEnv, _: JClass, dictation: jlong, pcm: JFloatArray, n: jint) -> jstring {
+pub extern "system" fn Java_com_infiniteants_keyless_speech_Native_push(mut env: JNIEnv, _: JClass, dictation: jlong, pcm: JFloatArray, n: jint, behind: jboolean) -> jstring {
     guard(&mut env, std::ptr::null_mut(), |env| {
         let pcm = floats(env, &pcm, n)?;
         let d = unsafe { at::<Dictation>(dictation) }?;
-        d.push(&pcm);
+        if behind != 0 { d.push_behind(&pcm) } else { d.push(&pcm) }
         out(env, &d.preview())
     })
 }

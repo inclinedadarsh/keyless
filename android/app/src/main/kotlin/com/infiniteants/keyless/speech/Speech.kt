@@ -229,7 +229,7 @@ object Speech {
 
     private fun push(t: Take, pcm: FloatArray) {
         val at = SystemClock.elapsedRealtime()
-        val s = Native.push(t.handle, pcm, pcm.size)
+        val s = Native.push(t.handle, pcm, pcm.size, t.over || t.recorded - t.samples > BACKLOG)
         t.busyMs += SystemClock.elapsedRealtime() - at
         t.samplesHeard += pcm.size
         if (s != t.latestWords) {
@@ -364,6 +364,7 @@ object Speech {
     /** Ends the take. `done` gets its text (empty: nothing was said), or null when the engine failed. */
     fun end(t: Take, done: (Result?) -> Unit) {
         t.over = true
+        val stopped = SystemClock.elapsedRealtime()
         work.post {
             val at = SystemClock.elapsedRealtime()
             attempt(t) {
@@ -383,7 +384,7 @@ object Speech {
             }
             close(t)
             val s = t.samples.toFloat() / RATE
-            Log.i(TAG, "%.1f s of audio: %d ms while listening, %d ms at the end".format(s, t.busyMs, SystemClock.elapsedRealtime() - at))
+            Log.i(TAG, "%.1f s of audio: %d ms while listening, %d ms at the end, %d ms after stopping".format(s, t.busyMs, SystemClock.elapsedRealtime() - at, SystemClock.elapsedRealtime() - stopped))
             val r = if (t.error == null || t.parts.isNotEmpty()) Result(t.parts.ifEmpty { listOf(Part("", t.lang)) }, s) else null
             main.post { done(r) }
         }

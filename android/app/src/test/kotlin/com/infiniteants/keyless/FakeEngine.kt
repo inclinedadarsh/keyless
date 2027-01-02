@@ -42,6 +42,8 @@ class FakeEngine {
         var allPacksMissing = false
         var detectorFails = false
         var grammarFails = false
+        @Volatile var slowness = 0L
+        val late = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
         var grammarFix: Pair<String, String>? = null
         var englishInOthers: String? = null
         var certainty = 1f
@@ -58,6 +60,8 @@ class FakeEngine {
             allPacksMissing = false
             detectorFails = false
             grammarFails = false
+            slowness = 0L
+            late.clear()
             grammarFix = null
             englishInOthers = null
             certainty = 1f
@@ -87,7 +91,9 @@ class FakeEngine {
             return started.size.toLong()
         }
 
-        @JvmStatic @Implementation fun push(dictation: Long, pcm: FloatArray, n: Int): String {
+        @JvmStatic @Implementation fun push(dictation: Long, pcm: FloatArray, n: Int, behind: Boolean): String {
+            late += behind
+            if (!behind) Thread.sleep(slowness)
             val d = open.getValue(dictation)
             d.audio += pcm
             return d.words()

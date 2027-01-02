@@ -21,7 +21,7 @@ const ENDING: usize = SAMPLE_RATE as usize * 6 / 10;
 const MISSED_AFTER: f32 = 0.5;
 const SENTENCE_ENDS: [char; 9] = ['!', '?', '。', '！', '？', '।', '።', '։', '؟'];
 const BLIP_GAP: usize = SAMPLE_RATE as usize * 3 / 10;
-const REDO_EVERY: usize = SAMPLE_RATE as usize * 6 / 10;
+const SHORT: usize = SAMPLE_RATE as usize * 4;
 const REST: usize = SAMPLE_RATE as usize * 3 / 10;
 
 pub struct Engine {
@@ -60,7 +60,6 @@ impl Engine {
             beam,
             audio: Vec::new(),
             from: 0,
-            due: REDO_EVERY,
             covered: 0,
             draft: Vec::new(),
         };
@@ -81,6 +80,7 @@ impl Engine {
             words: Vec::new(),
             shown: Vec::new(),
             open: Vec::new(),
+            unheard: Vec::new(),
             samples: 0,
             pause: Pause::new(voice_levels(lang)),
             vad: Arc::clone(&self.vad),
@@ -98,6 +98,7 @@ pub struct Dictation {
     words: Vec<Word>,
     shown: Vec<Word>,
     open: Vec<Word>,
+    unheard: Vec<f32>,
     samples: usize,
     pause: Pause,
     vad: Arc<Vad>,
@@ -111,13 +112,12 @@ struct Careful {
     beam: usize,
     audio: Vec<f32>,
     from: usize,
-    due: usize,
     covered: usize,
     draft: Vec<Word>,
 }
 
 impl Careful {
-    fn hear(&mut self, pcm: &[f32], finished: &[Word], quiet: usize) {
+    fn hear(&mut self, pcm: &[f32], finished: &[Word], quiet: usize, behind: bool) {
         self.audio.extend_from_slice(pcm);
         let done = finished.last().map_or(0.0, |w| w.end);
         self.draft.retain(|w| w.start >= done);
@@ -128,14 +128,11 @@ impl Careful {
         }
         let heard = self.from + self.audio.len();
         let resting = quiet >= REST && self.covered < heard.saturating_sub(quiet) + REST;
-        if heard < self.due && !resting {
+        if behind || !resting {
             return;
         }
-        let began = std::time::Instant::now();
         self.decode(done);
         self.covered = heard;
-        let cost = (began.elapsed().as_secs_f64() * SAMPLE_RATE as f64) as usize;
-        self.due = heard + REDO_EVERY.max(cost * 4);
     }
 
     fn decode(&mut self, done: f32) {
@@ -218,6 +215,14 @@ impl Pause {
 impl Dictation {
     /// Hears more audio (16 kHz mono).
     pub fn push(&mut self, pcm: &[f32]) {
+        self.hear(pcm, false);
+    }
+
+    pub fn push_behind(&mut self, pcm: &[f32]) {
+        self.hear(pcm, true);
+    }
+
+    fn hear(&mut self, pcm: &[f32], behind: bool) {
         self.samples += pcm.len();
         self.pause.hear(&self.vad, pcm);
         self.full.push(pcm);
@@ -225,11 +230,15 @@ impl Dictation {
             self.words.extend(ws);
         }
         if let Some(s) = &mut self.live {
-            let events = s.push(pcm);
-            self.show(events);
+            self.unheard.extend_from_slice(pcm);
+            if !behind {
+                let events = s.push(&self.unheard);
+                self.unheard.clear();
+                self.show(events);
+            }
         }
         if let Some(careful) = &mut self.careful {
-            careful.hear(pcm, &self.words, self.pause.quiet);
+            careful.hear(pcm, &self.words, self.pause.quiet, behind);
         }
     }
 
@@ -260,6 +269,18 @@ impl Dictation {
 
     /// Ends the recording and returns the whole text.
     pub fn finish(mut self) -> String {
+        if self.samples < SHORT && !self.unheard.is_empty() {
+            self.hear(&[], false);
+        }
+        if let Some(careful) = &mut self.careful
+            && careful.covered + self.pause.quiet >= self.samples + REST
+            && self.pause.spoken >= MIN_SPEECH
+            && !careful.draft.is_empty()
+        {
+            self.words.append(&mut careful.draft);
+            self.shown.append(&mut self.open);
+            return text(with_missed_ending(&self.words, &self.shown));
+        }
         self.full.push(&[0.0; ENDING]);
         self.finish_at(f32::INFINITY)
     }
