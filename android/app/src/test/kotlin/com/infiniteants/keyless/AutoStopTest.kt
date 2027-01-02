@@ -114,20 +114,14 @@ class AutoStopTest {
         assertTrue(overlays(service).flatMap { texts(it) }.any { it.text.toString() == "Copied, paste it where you like" })
     }
 
-    @Test fun aCallThatSilencesTheUsualMicrophoneIsHeardThroughAnother() {
-        for (source in listOf(AudioSource.MIC, AudioSource.VOICE_COMMUNICATION)) {
-            onACallOnly(source)
-            Microphone.speaking = true
-            service.onStart(held = true)
-            waitUntil("live words from source $source") { liveWords().isNotEmpty() }
-            service.onCancel()
-        }
-    }
-
-    @Test fun aCallWithNoSoundAnywhereStillEnds() {
-        onACallOnly()
-        service.onStart(held = false)
-        waitUntil("the notice") { overlays(service).flatMap { texts(it) }.any { it.text.toString() == "The microphone was silent" } }
+    @Test fun aQuietStartOnACallKeepsTheOneMicrophoneThatCallsShare() {
+        onACallOnly(AudioSource.VOICE_RECOGNITION)
+        Microphone.speaking = false
+        service.onStart(held = true)
+        Thread.sleep(700)
+        Microphone.speaking = true
+        waitUntil("live words") { liveWords().isNotEmpty() }
+        service.onCancel()
     }
 
     @Test fun switchingKeylessOnBringsTheShortcut() {
