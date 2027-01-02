@@ -11,8 +11,8 @@ talk, tap done, and the text is typed where the cursor is. Everything runs on th
 - **Private.** Your voice never leaves the phone. The internet is used only to download languages.
 - **Works in the keyboard you already have.** Tap the button, or hold it while you talk. Drag it wherever you like.
 - **Fixes small grammar mistakes** in English, on the phone, with [Harper](https://github.com/Automattic/harper).
-- **Works with the keyboard closed too.** Switching Keyless on also gives you Android's accessibility shortcut: swipe up
-  with two fingers, or press the button Android shows, and talk. Outside a text box, the words are copied.
+- **Works with the keyboard closed too.** Hold the small handle at the bottom right edge of the screen while you talk, and
+  let go when you are done. Outside a text box, the words are copied.
 - **75 languages.** English is built in; others are about 30 MB each. Choose several and Keyless tells them apart.
 - **Knows your words.** Correct a word twice and Keyless spells it your way from then on. You can also add names
   and terms yourself.

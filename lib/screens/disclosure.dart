@@ -50,7 +50,7 @@ class DisclosureScreen extends StatelessWidget {
                       _Use(
                         Icons.edit_outlined,
                         'Types for you',
-                        'Only what you dictated, after you tap the mic button or use the accessibility shortcut, and talk.',
+                        'Only what you dictated, after you tap the mic button or hold the handle at the edge of the screen, and talk.',
                       ),
                       _Use(
                         Icons.spellcheck_rounded,

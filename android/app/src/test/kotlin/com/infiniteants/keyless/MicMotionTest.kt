@@ -59,7 +59,9 @@ class MicMotionTest {
 
     private class Frame(val alpha: Float, val scale: Float, val height: Int, val touchable: Boolean)
 
-    private fun mic(): Frame? = overlays(service).lastOrNull()?.let {
+    private fun bubbles() = overlays(service).filter { (it.layoutParams as WindowManager.LayoutParams).title == "Keyless" }
+
+    private fun mic(): Frame? = bubbles().lastOrNull()?.let {
         val p = it.layoutParams as WindowManager.LayoutParams
         Frame(it.alpha, it.scaleX, p.y, p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE == 0)
     }
@@ -78,7 +80,7 @@ class MicMotionTest {
 
     private fun touch(action: Int) {
         val now = SystemClock.uptimeMillis()
-        overlays(service).last().dispatchTouchEvent(MotionEvent.obtain(now, now, action, 30f, 30f, 0))
+        bubbles().last().dispatchTouchEvent(MotionEvent.obtain(now, now, action, 30f, 30f, 0))
     }
 
     private fun images(v: View): List<ImageView> = when (v) {
@@ -87,7 +89,7 @@ class MicMotionTest {
         else -> emptyList()
     }
 
-    private fun micSize() = images(overlays(service).last()).first { it.contentDescription == "Dictate" }.scaleX
+    private fun micSize() = images(bubbles().last()).first { it.contentDescription == "Dictate" }.scaleX
 
     private fun frames(ms: Long) = List((ms / FRAME).toInt()) {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FRAME))

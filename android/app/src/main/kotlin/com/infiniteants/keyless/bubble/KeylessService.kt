@@ -1,7 +1,6 @@
 package com.infiniteants.keyless.bubble
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
 import android.app.KeyguardManager
@@ -45,6 +44,7 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
 
     private val main = Handler(Looper.getMainLooper())
     private lateinit var bubble: Bubble
+    private lateinit var handle: Handle
     private lateinit var inserter: Inserter
     private lateinit var learner: Learner
     private var state = State.IDLE
@@ -76,10 +76,6 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
     }
     private val changed: (String, Any?) -> Unit = { what, _ -> if (what == "settings" && state == State.IDLE) lookSoon() }
 
-    private val shortcut = object : AccessibilityButtonController.AccessibilityButtonCallback() {
-        override fun onClicked(controller: AccessibilityButtonController) = onShortcut()
-    }
-
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             // Nobody can see a recording go on behind a dark screen.
@@ -90,6 +86,7 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
 
     override fun onServiceConnected() {
         bubble = Bubble(this, this)
+        handle = Handle(this, ::startAnywhere, ::onDone)
         inserter = Inserter(this)
         learner = Learner(::hearEdits)
         running = this
@@ -98,7 +95,6 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         })
-        accessibilityButtonController.registerAccessibilityButtonCallback(shortcut)
         Bus.add(changed)
         Bus.send("service")
         lookSoon()
@@ -120,10 +116,10 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
         abandon()
         main.removeCallbacksAndMessages(null)
         bubble.close()
+        handle.close()
         inserter.close()
         learner.close()
         Bus.remove(changed)
-        accessibilityButtonController.unregisterAccessibilityButtonCallback(shortcut)
         unregisterReceiver(screen)
         Bus.send("service")
     }
@@ -167,6 +163,7 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
         if (learner.watching && (topNow == null || !mayType())) learner.finish()
         val top = topNow?.let { finalTop(it, ended) }
         val seen = unlocked()
+        handle.show(topNow == null && Settings.enabled && seen)
         val show = top != null && Settings.enabled && seen && mayType()
         if (state == State.IDLE && !show) {
             if (seen) bubble.hide() else bubble.close()
@@ -285,16 +282,11 @@ class KeylessService : AccessibilityService(), Bubble.Listener {
         return true
     }
 
-    fun onShortcut() {
-        when (state) {
-            State.LISTENING -> onDone()
-            State.WORKING -> {}
-            State.IDLE, State.NOTICE -> when {
-                !unlocked() -> {}
-                !mayType() -> notice("Keyless stays away from this field")
-                else -> onStart(held = false)
-            }
-        }
+    private fun startAnywhere(held: Boolean): Boolean {
+        if (busy || !unlocked()) return false
+        if (mayType()) return onStart(held)
+        notice("Keyless stays away from this field")
+        return false
     }
 
     override fun onCancel() {

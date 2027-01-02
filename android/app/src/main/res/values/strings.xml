@@ -1,5 +1,5 @@
 <resources>
     <string name="service_label">Keyless</string>
     <string name="service_summary">Shows the mic button while your keyboard is open</string>
-    <string name="service_description">Keyless uses this to notice when your keyboard opens, show its mic button above it, and type what you said into the field you are in. It reads only the text in that field, to get spaces and capitals right and, until you send it or close the keyboard, to learn the words you correct. It also starts a dictation when you use Android\'s accessibility shortcut, in any app, even with the keyboard closed. It stays away from password fields. Nothing it sees, and nothing you say, leaves the phone.</string>
+    <string name="service_description">Keyless uses this to notice when your keyboard opens, show its mic button above it, and type what you said into the field you are in. It reads only the text in that field, to get spaces and capitals right and, until you send it or close the keyboard, to learn the words you correct. While the keyboard is closed, it shows a small handle at the right edge of the screen that you hold to dictate in any app. It stays away from password fields. Nothing it sees, and nothing you say, leaves the phone.</string>
 </resources>

@@ -79,7 +79,7 @@ class SetupSteps extends StatelessWidget {
             title: 'Accessibility',
             body: stuck
                 ? 'It is switched on, but Android has stopped it. Switch Keyless off and on again.'
-                : 'Lets Keyless notice your keyboard opening, show its button, and type for you. It reads the text in the field you type into, and looks at it again after typing to learn the words you correct. Android\'s accessibility shortcut then starts a dictation anywhere, even with the keyboard closed. It stays away from passwords.',
+                : 'Lets Keyless notice your keyboard opening, show its button, and type for you. It reads the text in the field you type into, and looks at it again after typing to learn the words you correct. With the keyboard closed, hold the small handle at the right edge of the screen to dictate anywhere. It stays away from passwords.',
             done: s.accessibility && !stuck,
             action: 'Open settings',
             // Switched on but stopped: they have agreed already.
